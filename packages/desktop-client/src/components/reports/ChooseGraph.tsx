@@ -31,6 +31,7 @@ type ChooseGraphProps = {
   showHiddenCategories?: boolean;
   showOffBudget?: boolean;
   showTrendLines?: boolean;
+  showChange?: boolean;
   showTooltip?: boolean;
   intervalsCount: number;
 };
@@ -50,6 +51,7 @@ export function ChooseGraph({
   showHiddenCategories = false,
   showOffBudget = false,
   showTrendLines = false,
+  showChange = false,
   showTooltip = true,
   intervalsCount,
 }: ChooseGraphProps) {
@@ -209,6 +211,7 @@ export function ChooseGraph({
         compactStyle={compactStyle}
         showHiddenCategories={showHiddenCategories}
         showOffBudget={showOffBudget}
+        showChange={showChange && mode === 'time' && groupBy !== 'Interval'}
       />
     );
   }

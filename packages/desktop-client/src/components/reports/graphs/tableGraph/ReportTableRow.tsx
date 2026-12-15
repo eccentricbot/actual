@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import type { CSSProperties, RefObject, UIEventHandler } from 'react';
 
 import { useResponsive } from '@actual-app/components/hooks/useResponsive';
+import { styles } from '@actual-app/components/styles';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 import type {
@@ -17,6 +18,13 @@ import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
 import { useFormat } from '#hooks/useFormat';
 import { useNavigate } from '#hooks/useNavigate';
+
+import {
+  CHANGE_COLUMN_MIN_WIDTH,
+  formatPercentChange,
+  getIntervalChange,
+} from './intervalChange';
+import type { IntervalChange } from './intervalChange';
 
 type ReportTableRowProps = {
   item: GroupedEntity;
@@ -39,6 +47,7 @@ type ReportTableRowProps = {
   height?: number;
   colorized?: boolean;
   scopeTagNames?: string[];
+  showChange?: boolean;
 };
 
 const getAmountColor = (amount: number) => {
@@ -68,6 +77,7 @@ export const ReportTableRow = memo(
     interval,
     colorized,
     scopeTagNames,
+    showChange = false,
   }: ReportTableRowProps) => {
     const average =
       intervalsCount === 0
@@ -150,28 +160,54 @@ export const ReportTableRow = memo(
           />
           {item.intervalData && mode === 'time'
             ? item.intervalData.map((intervalItem, index) => {
+                const change = showChange
+                  ? getIntervalChange(
+                      intervalItem[balanceTypeOp],
+                      item.intervalData[index - 1]?.[balanceTypeOp],
+                    )
+                  : null;
                 return (
                   <Cell
                     key={index}
                     textAlign="right"
                     style={{
-                      minWidth: compact ? 50 : 85,
+                      minWidth: compact
+                        ? 50
+                        : showChange
+                          ? CHANGE_COLUMN_MIN_WIDTH
+                          : 85,
                       backgroundColor: style?.backgroundColor,
                       ...(colorized && {
                         color: getAmountColor(intervalItem[balanceTypeOp]),
                       }),
                     }}
-                    unexposedContent={({ value }) => (
-                      <FinancialText
-                        style={{
-                          ...hoverUnderline,
-                          textAlign: 'right',
-                          flexGrow: 1,
-                        }}
-                      >
-                        {value}
-                      </FinancialText>
-                    )}
+                    unexposedContent={({ value }) =>
+                      showChange ? (
+                        <View
+                          style={{
+                            flexGrow: 1,
+                            alignItems: 'flex-end',
+                          }}
+                        >
+                          <FinancialText
+                            style={{ ...hoverUnderline, textAlign: 'right' }}
+                          >
+                            {value}
+                          </FinancialText>
+                          <IntervalChangeText change={change} />
+                        </View>
+                      ) : (
+                        <FinancialText
+                          style={{
+                            ...hoverUnderline,
+                            textAlign: 'right',
+                            flexGrow: 1,
+                          }}
+                        >
+                          {value}
+                        </FinancialText>
+                      )
+                    }
                     valueStyle={compactStyle}
                     value={format(intervalItem[balanceTypeOp], 'financial')}
                     title={
@@ -377,3 +413,36 @@ export const ReportTableRow = memo(
 );
 
 ReportTableRow.displayName = 'ReportTableRow';
+
+function IntervalChangeText({ change }: { change: IntervalChange | null }) {
+  const format = useFormat();
+
+  // The first interval has nothing to compare against
+  if (!change) {
+    return (
+      <FinancialText
+        style={{ ...styles.tinyText, color: theme.reportsNumberNeutral }}
+      >
+        {NO_VALUE}
+      </FinancialText>
+    );
+  }
+
+  return (
+    <FinancialText
+      style={{
+        ...styles.tinyText,
+        fontWeight: 'normal',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        maxWidth: '100%',
+        color: getAmountColor(change.amount),
+      }}
+    >
+      {`${format(change.amount, 'financial-with-sign')} (${formatPercentChange(change.percent)})`}
+    </FinancialText>
+  );
+}
+
+const NO_VALUE = '—';

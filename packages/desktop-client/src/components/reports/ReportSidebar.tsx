@@ -65,6 +65,7 @@ type ReportSidebarProps = {
   ) => void;
   setTrimIntervals: (value: CustomReportEntity['trimIntervals']) => void;
   setShowTrendLines: (value: CustomReportEntity['showTrendLines']) => void;
+  setShowChange: (value: CustomReportEntity['showChange']) => void;
   setIncludeCurrentInterval: (
     value: CustomReportEntity['includeCurrentInterval'],
   ) => void;
@@ -107,6 +108,7 @@ export function ReportSidebar({
   setShowUncategorized,
   setTrimIntervals,
   setShowTrendLines,
+  setShowChange,
   setSelectedCategories,
   onChangeDates,
   onReportChange,
@@ -531,6 +533,9 @@ export function ReportSidebar({
                     !customReportItems.showTrendLines,
                   );
                   setShowTrendLines(!customReportItems.showTrendLines);
+                } else if (type === 'show-change') {
+                  setSessionReport('showChange', !customReportItems.showChange);
+                  setShowChange(!customReportItems.showChange);
                 }
               }}
               items={[
@@ -583,6 +588,18 @@ export function ReportSidebar({
                   tooltip: t('Add a trend line per series (line graphs only)'),
                   toggle: customReportItems.showTrendLines,
                   disabled: customReportItems.graphType !== 'LineGraph',
+                },
+                {
+                  name: 'show-change',
+                  text: t('Show change'),
+                  tooltip: t(
+                    'Show the amount and percentage change from the previous interval (time tables only)',
+                  ),
+                  toggle: customReportItems.showChange,
+                  disabled:
+                    customReportItems.graphType !== 'TableGraph' ||
+                    customReportItems.mode !== 'time' ||
+                    customReportItems.groupBy === 'Interval',
                 },
               ]}
             />

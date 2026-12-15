@@ -295,6 +295,7 @@ function CustomReportInner({
   const [showTrendLines, setShowTrendLines] = useState(
     loadReport.showTrendLines,
   );
+  const [showChange, setShowChange] = useState(loadReport.showChange);
   const [graphType, setGraphType] = useState(loadReport.graphType);
 
   const [dateRange, setDateRange] = useState(loadReport.dateRange);
@@ -637,6 +638,7 @@ function CustomReportInner({
     showUncategorized,
     trimIntervals,
     showTrendLines,
+    showChange,
     graphType,
     conditions,
     conditionsOp,
@@ -786,6 +788,7 @@ function CustomReportInner({
     setShowUncategorized(input.showUncategorized);
     setTrimIntervals(input.trimIntervals);
     setShowTrendLines(input.showTrendLines);
+    setShowChange(input.showChange);
     setGraphType(input.graphType);
     onApplyFilter(null);
     (input.conditions || []).forEach(condition => {
@@ -933,6 +936,7 @@ function CustomReportInner({
             setShowUncategorized={setShowUncategorized}
             setTrimIntervals={setTrimIntervals}
             setShowTrendLines={setShowTrendLines}
+            setShowChange={setShowChange}
             setSelectedCategories={setSelectedCategories}
             onChangeDates={onChangeDates}
             onReportChange={onReportChange}
@@ -1078,6 +1082,7 @@ function CustomReportInner({
                     showHiddenCategories={showHiddenCategories}
                     showOffBudget={showOffBudget}
                     showTrendLines={showTrendLines}
+                    showChange={showChange}
                     intervalsCount={averageIntervalsCount}
                   />
                 ) : (

@@ -11,6 +11,8 @@ import type {
   RuleConditionEntity,
 } from '@actual-app/core/types/models';
 
+import { ROW_HEIGHT } from '#components/table';
+
 import { ReportTableHeader } from './ReportTableHeader';
 import { ReportTableList } from './ReportTableList';
 import { ReportTableRow } from './ReportTableRow';
@@ -34,7 +36,10 @@ type ReportTableProps = {
   compactStyle?: CSSProperties;
   showHiddenCategories?: boolean;
   showOffBudget?: boolean;
+  showChange?: boolean;
 };
+
+const CHANGE_ROW_HEIGHT = 44;
 
 export type renderTotalsProps = {
   metadata: GroupedEntity;
@@ -68,8 +73,11 @@ export function ReportTable({
   compactStyle,
   showHiddenCategories,
   showOffBudget,
+  showChange = false,
 }: ReportTableProps) {
   const contentRef = useRef<HTMLDivElement>(null);
+  // Rows grow to fit the change line below each interval amount
+  const rowHeight = showChange && !compact ? CHANGE_ROW_HEIGHT : ROW_HEIGHT;
 
   useLayoutEffect(() => {
     if (contentRef.current && saveScrollWidth) {
@@ -95,6 +103,8 @@ export function ReportTable({
         showOffBudget={showOffBudget}
         interval={interval}
         scopeTagNames={data.scopeTagNames}
+        showChange={showChange && !compact}
+        height={showChange && !compact ? rowHeight : undefined}
       />
     );
   };
@@ -124,9 +134,10 @@ export function ReportTable({
         totalStyle={testStyle}
         totalScrollRef={totalScrollRef}
         handleScroll={handleScroll}
-        height={32 + scrollWidthTotals}
+        height={rowHeight + scrollWidthTotals}
         interval={interval}
         scopeTagNames={data.scopeTagNames}
+        showChange={showChange && !compact}
         colorized
       />
     );
@@ -145,6 +156,7 @@ export function ReportTable({
         style={style}
         compactStyle={compactStyle}
         mode={mode}
+        showChange={showChange && !compact}
       />
       <View
         style={{

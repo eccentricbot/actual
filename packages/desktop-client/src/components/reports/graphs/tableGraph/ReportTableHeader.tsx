@@ -12,6 +12,8 @@ import type {
 import { ReportOptions } from '#components/reports/ReportOptions';
 import { Cell, Row } from '#components/table';
 
+import { CHANGE_COLUMN_MIN_WIDTH } from './intervalChange';
+
 type ReportTableHeaderProps = {
   groupBy: string;
   interval: string;
@@ -23,6 +25,7 @@ type ReportTableHeaderProps = {
   style?: CSSProperties;
   compactStyle?: CSSProperties;
   mode: string;
+  showChange?: boolean;
 };
 
 export function ReportTableHeader({
@@ -36,6 +39,7 @@ export function ReportTableHeader({
   style,
   compactStyle,
   mode,
+  showChange = false,
 }: ReportTableHeaderProps) {
   const { t } = useTranslation();
   return (
@@ -81,7 +85,11 @@ export function ReportTableHeader({
               return (
                 <Cell
                   style={{
-                    minWidth: compact ? 50 : 85,
+                    minWidth: compact
+                      ? 50
+                      : showChange
+                        ? CHANGE_COLUMN_MIN_WIDTH
+                        : 85,
                   }}
                   valueStyle={compactStyle}
                   key={index}
