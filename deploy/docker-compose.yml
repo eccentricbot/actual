@@ -11,8 +11,18 @@ services:
       - '${ACTUAL_PORT_ON_HOST:-5007}:5006'
     volumes:
       - ./data:/data
+    # Optional server settings, such as ACTUAL_HTTPS_KEY and ACTUAL_HTTPS_CERT.
+    env_file:
+      - path: ./actual.env
+        required: false
     healthcheck:
-      test: ['CMD-SHELL', 'node scripts/health-check.js']
+      # The check connects to localhost inside the container, which a
+      # certificate made for the server's address does not cover.
+      test:
+        [
+          'CMD-SHELL',
+          'NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/health-check.js',
+        ]
       interval: 10s
       timeout: 10s
       retries: 3

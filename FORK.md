@@ -51,7 +51,8 @@ sudo /opt/actual-custom/update-actual.sh
 ```
 
 It listens on port 5007. Set `ACTUAL_PORT_ON_HOST` in `/opt/actual-custom/.env`
-to change that.
+to change that. Server settings passed as environment variables, such as
+`ACTUAL_HTTPS_KEY`, go in `/opt/actual-custom/actual.env`.
 
 To update every night at 4 am:
 
