@@ -244,8 +244,6 @@ export function createCustomSpreadsheet({
 
     let totalAssets = 0;
     let totalDebts = 0;
-    let netAssets = 0;
-    let netDebts = 0;
 
     const groupsByCategory =
       groupByLabel === 'category' || groupByLabel === 'categoryGroup';
@@ -297,6 +295,11 @@ export function createCustomSpreadsheet({
           perIntervalDebts += intervalDebts;
 
           const netAmounts = intervalAssets + intervalDebts;
+          // Net Deposit / Net Payment are netted per row, so the interval
+          // totals are the sum of each row's net value (not the net of all
+          // rows combined, which would let one row offset another).
+          perIntervalNetAssets += netAmounts > 0 ? netAmounts : 0;
+          perIntervalNetDebts += netAmounts < 0 ? netAmounts : 0;
 
           if (balanceTypeOp === 'totalAssets') {
             stackAmounts += intervalAssets;
@@ -324,12 +327,8 @@ export function createCustomSpreadsheet({
 
           return null;
         });
-        perIntervalNetAssets = perIntervalTotals > 0 ? perIntervalTotals : 0;
-        perIntervalNetDebts = perIntervalTotals < 0 ? perIntervalTotals : 0;
         totalAssets += perIntervalAssets;
         totalDebts += perIntervalDebts;
-        netAssets += perIntervalNetAssets;
-        netDebts += perIntervalNetDebts;
 
         arr.push({
           date: d.format(
@@ -372,6 +371,11 @@ export function createCustomSpreadsheet({
       });
       return { ...calc };
     });
+
+    // Report-wide net totals are the sum of each row's net value over the
+    // whole date range, so the totals row matches the rows above it.
+    const netAssets = calcData.reduce((sum, row) => sum + row.netAssets, 0);
+    const netDebts = calcData.reduce((sum, row) => sum + row.netDebts, 0);
 
     // First, filter rows so trimming reflects the visible dataset
     const calcDataFiltered = calcData.filter(i =>
