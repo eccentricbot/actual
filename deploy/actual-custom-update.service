@@ -1,0 +1,8 @@
+[Unit]
+Description=Update my version of Actual Budget
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/actual-custom/update-actual.sh

@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly update of my version of Actual Budget
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

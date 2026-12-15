@@ -1,0 +1,112 @@
+name: Fork - Sync official release
+
+# Merges the latest official release into a sync/<tag> branch and opens a pull
+# request in this repository, or an issue when the merge conflicts.
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: fork-sync
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  # Always this repository, never the official one.
+  GH_REPO: ${{ github.repository }}
+  UPSTREAM: actualbudget/actual
+
+jobs:
+  sync:
+    if: github.repository != 'actualbudget/actual'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find the latest official release
+        id: release
+        run: |
+          tag=$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Unexpected release tag: $tag" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      # The deploy key is needed because pushes made with the built-in token
+      # do not trigger fork-check and may not change workflow files.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.SYNC_DEPLOY_KEY }}
+
+      - name: Merge the release
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          branch="sync/$TAG"
+          issue_title="Official release $TAG conflicts with the changes in this fork"
+
+          if git log --format=%s | grep -qxF "Official release $TAG"; then
+            echo "$TAG is already in main."
+            exit 0
+          fi
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            echo "A pull request for $TAG is already open."
+            exit 0
+          fi
+          open_issue=$(gh issue list --state open --limit 200 --json number,title |
+            jq -r --arg title "$issue_title" '.[] | select(.title == $title) | .number')
+          if [ -n "$open_issue" ]; then
+            echo "Issue #$open_issue for $TAG is already open."
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          # A branch without an open pull request may hold hand-made fixes, or
+          # be left over from a run that failed before opening one. Reuse it.
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "$branch already exists; opening a pull request for it."
+          else
+            git fetch --depth 1 --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$TAG:refs/tags/$TAG"
+            git switch -c "$branch"
+            status=0
+            conflicts=$(bash deploy/merge-release.sh "$TAG") || status=$?
+            if [ "$status" -eq 4 ]; then
+              {
+                echo "Merging $TAG into \`main\` conflicts in:"
+                echo
+                echo "$conflicts" | sed 's/.*/- `&`/'
+                echo
+                echo "Nothing has been deployed. To fix it locally:"
+                echo
+                echo '```'
+                echo "git switch main && git pull"
+                echo "git fetch upstream tag $TAG"
+                echo "git switch -c $branch"
+                echo "deploy/merge-release.sh $TAG"
+                echo "# resolve the files above, then: git add, git commit, git push origin $branch"
+                echo '```'
+                echo
+                echo "Close this issue once the branch is pushed. The next sync run opens its pull request."
+              } > "$RUNNER_TEMP/body.md"
+              gh issue create --title "$issue_title" --body-file "$RUNNER_TEMP/body.md"
+              exit 0
+            fi
+            [ "$status" -eq 0 ] || exit "$status"
+            git push origin "$branch"
+          fi
+
+          {
+            echo "Merges official release [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG)."
+            echo
+            echo "Merging this builds a new image. Use a merge commit, never squash: the next sync needs the release commit in the history."
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$branch" \
+            --title "Update to official release $TAG" --body-file "$RUNNER_TEMP/body.md"

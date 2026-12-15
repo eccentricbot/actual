@@ -1,0 +1,20 @@
+# My version of Actual, running next to the official container.
+# Copy this folder to /opt/actual-custom and use update-actual.sh to start it:
+# the script records the exact image to run in .env.
+name: actual-custom
+
+services:
+  actual:
+    image: ${ACTUAL_IMAGE:?run update-actual.sh}
+    container_name: actual-custom
+    ports:
+      - '${ACTUAL_PORT_ON_HOST:-5007}:5006'
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'node scripts/health-check.js']
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped

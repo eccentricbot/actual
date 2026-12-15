@@ -1,0 +1,74 @@
+name: Fork - Build image
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# Let a running build finish, so an older one can never replace a newer latest.
+concurrency:
+  group: fork-image
+
+jobs:
+  image:
+    if: github.repository != 'actualbudget/actual' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/actual-server
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Set up environment
+        uses: ./.github/actions/setup
+        with:
+          cache: 'false'
+      - name: Build server
+        run: yarn build:server
+
+      - name: Choose the version tag
+        id: version
+        run: |
+          version=$(jq -r .version packages/desktop-client/package.json)
+          echo "tag=$version-$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        run: |
+          docker build --platform linux/amd64 \
+            --file packages/sync-server/docker/ubuntu.Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$IMAGE:$TAG" --tag "$IMAGE:latest" .
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+
+      - name: Test that the image boots and serves the app
+        timeout-minutes: 2
+        run: |
+          docker run --detach --publish 5006:5006 --name actual-server "$IMAGE:latest"
+          until docker exec actual-server node scripts/health-check.js; do sleep 1; done
+          curl --fail --silent --show-error http://localhost:5006/ | grep -q 'id="root"'
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs actual-server || true
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4.1.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        run: |
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:latest"
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
